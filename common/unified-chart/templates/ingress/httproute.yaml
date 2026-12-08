@@ -1,7 +1,7 @@
 {{- $top := . }}
 {{- $gatewayApi := .Values.gatewayApi }}
 {{- if $gatewayApi.enabled }}
-{{- range $routeKey, $route := .Values.httpRoutes }}
+{{- range $routeKey, $route := $gatewayApi.httpRoutes }}
 {{- $routeName := printf "%s-%s" (required ".Values.name is required" $.Values.name) $routeKey }}
 {{- $forwardingRules := list (dict "name" "default" "policyName" $routeName "pathPrefixes" ($route.pathPrefixes | default (list "/")) "bodyLimit" $route.bodyLimit) }}
 {{- with $route.largeBody }}
@@ -20,7 +20,7 @@ spec:
     - name: {{ $gatewayApi.gateway.name }}
       namespace: {{ $gatewayApi.gateway.namespace }}
   hostnames:
-    {{- range $hostname := required (printf "httpRoutes.%s.hostnames is required" $routeKey) $route.hostnames }}
+    {{- range $hostname := required (printf "gatewayApi.httpRoutes.%s.hostnames is required" $routeKey) $route.hostnames }}
     - {{ tpl $hostname $top | quote }}
     {{- end }}
   rules:

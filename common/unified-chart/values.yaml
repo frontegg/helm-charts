@@ -468,27 +468,26 @@ gatewayApi:
       X-Forwarded-Port: "80"
       X-Scheme: http
       X-Forwarded-Scheme: http
-
-# One HTTPRoute <name>-<key> per entry, to the web service, with its BackendTrafficPolicy and blocked-path 403.
-# blockedPathRegex must match the whole raw path; bodyLimit buffers the request, which rules out WebSocket on the route.
-httpRoutes: {}
-#  public:
-#    hostnames: ["*.stg.frontegg.com"]
-#    servicePort: 80
-#    pathPrefixes: ["/"]
-#    blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
-#    bodyLimit: 4Mi
-#    largeBody:
-#      limit: 10Mi
-#      pathPrefixes: ["/imports"]
-#    requestHeaders:
-#      set:
-#        X-Example: value
-#      remove: []
-#    responseHeaders:
-#      add:
-#        Cache-Control: no-transform
-#    idleTimeout: 600s
+  # One HTTPRoute <name>-<key> per entry, to the web service, with its BackendTrafficPolicy and blocked-path 403.
+  # blockedPathRegex must match the whole raw path; bodyLimit buffers the request, which rules out WebSocket on the route.
+  httpRoutes: {}
+  #  public:
+  #    hostnames: ["*.stg.frontegg.com"]
+  #    servicePort: 80
+  #    pathPrefixes: ["/"]
+  #    blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
+  #    bodyLimit: 4Mi
+  #    largeBody:
+  #      limit: 10Mi
+  #      pathPrefixes: ["/imports"]
+  #    requestHeaders:
+  #      set:
+  #        X-Example: value
+  #      remove: []
+  #    responseHeaders:
+  #      add:
+  #        Cache-Control: no-transform
+  #    idleTimeout: 600s
 
 keda:
   annotations: {}

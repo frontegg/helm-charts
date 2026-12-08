@@ -129,25 +129,24 @@ ingresses:
 
 gatewayApi:
   enabled: true
-
-httpRoutes:
-  public:
-    hostnames: ["*.{{ .Values.name }}.stg.com"]
-    blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
-    bodyLimit: 4Mi
-    largeBody:
-      limit: 10Mi
-      pathPrefixes: ["/imports"]
-    requestHeaders:
-      set:
-        X-Trace-ID: "%TRACE_ID%"
-    responseHeaders:
-      add:
-        Cache-Control: no-transform
-  streaming:
-    hostnames: ["stream.stg.com"]
-    servicePort: 8080
-    idleTimeout: 600s
+  httpRoutes:
+    public:
+      hostnames: ["*.{{ .Values.name }}.stg.com"]
+      blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
+      bodyLimit: 4Mi
+      largeBody:
+        limit: 10Mi
+        pathPrefixes: ["/imports"]
+      requestHeaders:
+        set:
+          X-Trace-ID: "%TRACE_ID%"
+      responseHeaders:
+        add:
+          Cache-Control: no-transform
+    streaming:
+      hostnames: ["stream.stg.com"]
+      servicePort: 8080
+      idleTimeout: 600s
 
 web:
   enabled: true
