@@ -472,7 +472,7 @@ gatewayApi:
   # blockedPathRegex must match the whole raw path; bodyLimit buffers the request, which rules out WebSocket on the route.
   httpRoutes: {}
   #  public:
-  #    hostnames: ["*.stg.frontegg.com"]
+  #    hostnames: ["{{ .Values.ingress.hostnameOverride }}"]
   #    servicePort: 80
   #    pathPrefixes: ["/"]
   #    blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
