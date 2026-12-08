@@ -443,8 +443,10 @@ ingresses:
       port: 80
     annotations:
 
-# Gateway API routes, rendered beside the ingresses. Every resource has its own switch, all off by default.
+# Gateway API routes, rendered beside the ingresses. Nothing renders unless enabled is true: the environment sets it.
+# Every resource also has its own switch, all off by default: the service sets those.
 gatewayApi:
+  enabled: false
   gateway:
     name: main
     namespace: envoy-gateway-system

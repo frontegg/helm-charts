@@ -1,7 +1,7 @@
 {{- $top := . }}
 {{- $gatewayApi := .Values.gatewayApi }}
 {{- $trafficPolicy := $gatewayApi.backendTrafficPolicy }}
-{{- if $gatewayApi.httpRoute.enabled }}
+{{- if and $gatewayApi.enabled $gatewayApi.httpRoute.enabled }}
 {{- range $routeKey, $route := $gatewayApi.httpRoutes }}
 {{- $routeName := printf "%s-%s" (required ".Values.name is required" $.Values.name) $routeKey }}
 {{- $forwardingRules := list (dict "name" "default" "policyName" $routeName "pathPrefixes" ($route.pathPrefixes | default (list "/")) "bodyLimit" $route.bodyLimit) }}
