@@ -443,6 +443,64 @@ ingresses:
       port: 80
     annotations:
 
+# Gateway API routes, rendered beside the ingresses. Nothing renders unless enabled is true: the environment sets it.
+# Every resource also has its own switch, all off by default: the service sets those.
+gatewayApi:
+  enabled: false
+  gateway:
+    name: main
+    namespace: envoy-gateway-system
+
+  # One HTTPRoute <name>-<key> per entry, to the web service. Each resource below shows the route fields it reads.
+  httpRoutes: {}
+
+  # The standard HTTPRoute; the resources below add to it and render nothing without it.
+  httpRoute:
+    enabled: false
+    # httpRoutes:
+    #   public:
+    #     hostnames: ["{{ .Values.ingress.hostnameOverride }}"]
+    #     pathPrefixes: ["/"]
+    #     responseHeaders:
+    #       add: {Cache-Control: no-transform}
+
+  # Envoy Gateway only: idle timeout, retries and body limit per route.
+  backendTrafficPolicy:
+    enabled: false
+    # The longest a stream may go without a byte, like the nginx proxy-read-timeout.
+    idleTimeout: 55s
+    # Retried only when the backend never received the request, so nothing is delivered twice.
+    retry:
+      numRetries: 2
+      retryOn:
+        triggers:
+          - connect-failure
+          - refused-stream
+          - reset-before-request
+    # httpRoutes:
+    #   public:
+    #     idleTimeout: 600s
+    #     bodyLimit: 4Mi
+    #     largeBody: {limit: 10Mi, pathPrefixes: ["/imports"]}
+
+  # Envoy Gateway only: a 403 on the paths a route blocks, matched against the whole raw path.
+  httpRouteFilter:
+    enabled: false
+    # httpRoutes:
+    #   public:
+    #     blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
+
+  # Set on every route to what nginx sends, in Envoy's header format; a route's requestHeaders override them by name.
+  defaultRequestHeaders:
+    enabled: false
+    set:
+      X-Original-Forwarded-For: "%REQ(X-FORWARDED-FOR)%"
+      X-Forwarded-Host: "%REQ(:AUTHORITY)%"
+      X-Real-IP: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+      X-Forwarded-Port: "80"
+      X-Scheme: http
+      X-Forwarded-Scheme: http
+
 keda:
   annotations: {}
   # scaledobject.keda.sh/transfer-hpa-ownership: "true"
