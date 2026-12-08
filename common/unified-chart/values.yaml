@@ -443,6 +443,53 @@ ingresses:
       port: 80
     annotations:
 
+# Envoy Gateway routes, rendered beside the ingresses only where gatewayApi.enabled is true.
+gatewayApi:
+  enabled: false
+  gateway:
+    name: main
+    namespace: envoy-gateway-system
+  # The longest a stream may go without a byte, like the nginx proxy-read-timeout.
+  routeIdleTimeout: 55s
+  # Retried only when the backend never received the request, so nothing is delivered twice.
+  routeRetry:
+    numRetries: 2
+    retryOn:
+      triggers:
+        - connect-failure
+        - refused-stream
+        - reset-before-request
+  # Set on every route to what nginx sends.
+  defaultRequestHeaders:
+    set:
+      X-Original-Forwarded-For: "%REQ(X-FORWARDED-FOR)%"
+      X-Forwarded-Host: "%REQ(:AUTHORITY)%"
+      X-Real-IP: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+      X-Forwarded-Port: "80"
+      X-Scheme: http
+      X-Forwarded-Scheme: http
+
+# One HTTPRoute <name>-<key> per entry, to the web service, with its BackendTrafficPolicy and blocked-path 403.
+# blockedPathRegex must match the whole raw path; bodyLimit buffers the request, which rules out WebSocket on the route.
+httpRoutes: {}
+#  public:
+#    hostnames: ["*.stg.frontegg.com"]
+#    servicePort: 80
+#    pathPrefixes: ["/"]
+#    blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
+#    bodyLimit: 4Mi
+#    largeBody:
+#      limit: 10Mi
+#      pathPrefixes: ["/imports"]
+#    requestHeaders:
+#      set:
+#        X-Example: value
+#      remove: []
+#    responseHeaders:
+#      add:
+#        Cache-Control: no-transform
+#    idleTimeout: 600s
+
 keda:
   annotations: {}
   # scaledobject.keda.sh/transfer-hpa-ownership: "true"

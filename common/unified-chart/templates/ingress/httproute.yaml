@@ -1,0 +1,106 @@
+{{- $top := . }}
+{{- $gatewayApi := .Values.gatewayApi }}
+{{- if $gatewayApi.enabled }}
+{{- range $routeKey, $route := .Values.httpRoutes }}
+{{- $routeName := printf "%s-%s" (required ".Values.name is required" $.Values.name) $routeKey }}
+{{- $forwardingRules := list (dict "name" "default" "policyName" $routeName "pathPrefixes" ($route.pathPrefixes | default (list "/")) "bodyLimit" $route.bodyLimit) }}
+{{- with $route.largeBody }}
+{{- $forwardingRules = append $forwardingRules (dict "name" "large-body" "policyName" (printf "%s-large-body" $routeName) "pathPrefixes" .pathPrefixes "bodyLimit" .limit) }}
+{{- end }}
+{{- $requestHeaders := mergeOverwrite (deepCopy $gatewayApi.defaultRequestHeaders) ($route.requestHeaders | default dict) }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $routeName }}
+  labels:
+    {{- include "labels" $top | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $gatewayApi.gateway.name }}
+      namespace: {{ $gatewayApi.gateway.namespace }}
+  hostnames:
+    {{- range $hostname := required (printf "httpRoutes.%s.hostnames is required" $routeKey) $route.hostnames }}
+    - {{ tpl $hostname $top | quote }}
+    {{- end }}
+  rules:
+    {{- with $route.blockedPathRegex }}
+    - matches:
+        - path:
+            type: RegularExpression
+            value: {{ . | quote }}
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: {{ $routeName }}-blocked
+    {{- end }}
+    {{- range $forwardingRule := $forwardingRules }}
+    - name: {{ $forwardingRule.name }}
+      matches:
+        {{- range $pathPrefix := $forwardingRule.pathPrefixes }}
+        - path:
+            type: PathPrefix
+            value: {{ $pathPrefix | quote }}
+        {{- end }}
+      {{- if or $requestHeaders $route.responseHeaders }}
+      filters:
+        {{- with $requestHeaders }}
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            {{- include "httpRoute.headerModifier" . | nindent 12 }}
+        {{- end }}
+        {{- with $route.responseHeaders }}
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            {{- include "httpRoute.headerModifier" . | nindent 12 }}
+        {{- end }}
+      {{- end }}
+      backendRefs:
+        - name: {{ include "web.name" $top }}
+          port: {{ $route.servicePort | default 80 }}
+    {{- end }}
+{{- range $forwardingRule := $forwardingRules }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: {{ $forwardingRule.policyName }}
+  labels:
+    {{- include "labels" $top | nindent 4 }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ $routeName }}
+      {{- if ne $forwardingRule.name "default" }}
+      sectionName: {{ $forwardingRule.name }}
+      {{- end }}
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: {{ $route.idleTimeout | default $gatewayApi.routeIdleTimeout }}
+  {{- with $gatewayApi.routeRetry }}
+  retry:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $forwardingRule.bodyLimit }}
+  requestBuffer:
+    limit: {{ . }}
+  {{- end }}
+{{- end }}
+{{- with $route.blockedPathRegex }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: {{ $routeName }}-blocked
+  labels:
+    {{- include "labels" $top | nindent 4 }}
+spec:
+  directResponse:
+    statusCode: 403
+{{- end }}
+{{- end }}
+{{- end }}

@@ -203,3 +203,21 @@ app.frontegg.com/name: {{ include "name" . }}-hp
 {{- fail "nil value provided - check your values" }}
 {{- end }}
 {{- end }}
+
+{{/* Gateway API header modifier from a dict of set / add (name: value) and remove (list) */}}
+{{- define "httpRoute.headerModifier" -}}
+{{- $modifier := dict }}
+{{- range $operation := list "set" "add" }}
+{{- $headers := list }}
+{{- range $headerName, $headerValue := index $ $operation }}
+{{- $headers = append $headers (dict "name" $headerName "value" $headerValue) }}
+{{- end }}
+{{- if $headers }}
+{{- $_ := set $modifier $operation $headers }}
+{{- end }}
+{{- end }}
+{{- with $.remove }}
+{{- $_ := set $modifier "remove" . }}
+{{- end }}
+{{- toYaml $modifier }}
+{{- end -}}
