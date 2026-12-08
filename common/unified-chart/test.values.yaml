@@ -127,15 +127,11 @@ ingresses:
     path: /
     pathType: Prefix
 
-# Set per environment by StateOps, as for the ingresses.
-ingress:
-  hostnameOverride: api.stg.example.com
-
 gatewayApi:
   enabled: true
   httpRoutes:
     public:
-      hostnames: ["{{ .Values.ingress.hostnameOverride }}"]
+      hostnames: ["*.{{ .Values.name }}.stg.com"]
       blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
       bodyLimit: 4Mi
       largeBody:
@@ -148,7 +144,7 @@ gatewayApi:
         add:
           Cache-Control: no-transform
     streaming:
-      hostnames: ["stream.{{ .Values.ingress.hostnameOverride }}"]
+      hostnames: ["stream.stg.com"]
       servicePort: 8080
       idleTimeout: 600s
 
