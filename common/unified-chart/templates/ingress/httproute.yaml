@@ -1,13 +1,18 @@
 {{- $top := . }}
 {{- $gatewayApi := .Values.gatewayApi }}
+{{- $envoyGateway := $gatewayApi.envoyGateway }}
 {{- if $gatewayApi.enabled }}
 {{- range $routeKey, $route := $gatewayApi.httpRoutes }}
 {{- $routeName := printf "%s-%s" (required ".Values.name is required" $.Values.name) $routeKey }}
 {{- $forwardingRules := list (dict "name" "default" "policyName" $routeName "pathPrefixes" ($route.pathPrefixes | default (list "/")) "bodyLimit" $route.bodyLimit) }}
+{{- if and $envoyGateway.enabled $route.largeBody }}
 {{- with $route.largeBody }}
 {{- $forwardingRules = append $forwardingRules (dict "name" "large-body" "policyName" (printf "%s-large-body" $routeName) "pathPrefixes" .pathPrefixes "bodyLimit" .limit) }}
 {{- end }}
-{{- $requestHeaders := mergeOverwrite (deepCopy $gatewayApi.defaultRequestHeaders) ($route.requestHeaders | default dict) }}
+{{- end }}
+{{- $defaultRequestHeaders := ternary $envoyGateway.defaultRequestHeaders dict $envoyGateway.enabled }}
+{{- $requestHeaders := mergeOverwrite (deepCopy $defaultRequestHeaders) ($route.requestHeaders | default dict) }}
+{{- $blockedPathRegex := ternary $route.blockedPathRegex "" $envoyGateway.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -24,7 +29,7 @@ spec:
     - {{ tpl $hostname $top | quote }}
     {{- end }}
   rules:
-    {{- with $route.blockedPathRegex }}
+    {{- with $blockedPathRegex }}
     - matches:
         - path:
             type: RegularExpression
@@ -61,6 +66,7 @@ spec:
         - name: {{ include "web.name" $top }}
           port: {{ $route.servicePort | default 80 }}
     {{- end }}
+{{- if $envoyGateway.enabled }}
 {{- range $forwardingRule := $forwardingRules }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -80,8 +86,8 @@ spec:
   timeout:
     http:
       requestTimeout: 0s
-      streamIdleTimeout: {{ $route.idleTimeout | default $gatewayApi.routeIdleTimeout }}
-  {{- with $gatewayApi.routeRetry }}
+      streamIdleTimeout: {{ $route.idleTimeout | default $envoyGateway.routeIdleTimeout }}
+  {{- with $envoyGateway.routeRetry }}
   retry:
     {{- toYaml . | nindent 4 }}
   {{- end }}
@@ -90,7 +96,7 @@ spec:
     limit: {{ . }}
   {{- end }}
 {{- end }}
-{{- with $route.blockedPathRegex }}
+{{- with $blockedPathRegex }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: HTTPRouteFilter
@@ -101,6 +107,7 @@ metadata:
 spec:
   directResponse:
     statusCode: 403
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

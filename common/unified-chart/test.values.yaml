@@ -129,6 +129,8 @@ ingresses:
 
 gatewayApi:
   enabled: true
+  envoyGateway:
+    enabled: true
   httpRoutes:
     public:
       hostnames: ["*.{{ .Values.name }}.stg.com"]
