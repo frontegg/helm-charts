@@ -450,10 +450,22 @@ gatewayApi:
   gateway:
     name: main
     namespace: envoy-gateway-system
+
   # The standard HTTPRoute, one per httpRoutes entry; the switches below add to it and render nothing without it.
   httpRoute:
     enabled: false
-  # Envoy Gateway only: idle timeout, retries and the routes' bodyLimit / largeBody.
+    # Fields of an httpRoutes entry it reads:
+    #   hostnames: ["{{ .Values.ingress.hostnameOverride }}"]   required; each is rendered as a template
+    #   servicePort: 80                                         port of the web service, default 80
+    #   pathPrefixes: ["/"]                                     paths sent to the service, default everything
+    #   requestHeaders:                                         request headers changed before the service gets them
+    #     set: {X-Example: value}                               replaces the header
+    #     add: {X-Example: value}                               appends to the header
+    #     remove: [X-Unwanted]
+    #   responseHeaders:                                        same set / add / remove, on the response
+    #     add: {Cache-Control: no-transform}
+
+  # Envoy Gateway only: one BackendTrafficPolicy per route, and a second one for its largeBody rule.
   backendTrafficPolicy:
     enabled: false
     # The longest a stream may go without a byte, like the nginx proxy-read-timeout.
@@ -466,10 +478,26 @@ gatewayApi:
           - connect-failure
           - refused-stream
           - reset-before-request
-  # Envoy Gateway only: the 403 on a route's blockedPathRegex.
+    # More retry fields, passed to the policy as written:
+    #   retryOn:
+    #     httpStatusCodes: [503]                                needs the retriable-status-codes trigger
+    #   perRetry:
+    #     timeout: 5s
+    #     backOff: {baseInterval: 100ms, maxInterval: 1s}
+    # Fields of an httpRoutes entry it reads:
+    #   idleTimeout: 600s                                       overrides idleTimeout above for this route
+    #   bodyLimit: 4Mi                                          largest request body, 413 above it; buffers the request, so no WebSocket
+    #   largeBody:                                              an extra rule named large-body with its own limit
+    #     limit: 10Mi
+    #     pathPrefixes: ["/imports"]
+
+  # Envoy Gateway only: an HTTPRouteFilter per route that answers 403.
   httpRouteFilter:
     enabled: false
-  # Set on every route to what nginx sends, in Envoy's header format.
+    # Field of an httpRoutes entry it reads:
+    #   blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"   must match the whole raw path (slashes not merged, nothing decoded)
+
+  # Set on every route to what nginx sends, in Envoy's header format; a route's requestHeaders override them by name.
   defaultRequestHeaders:
     enabled: false
     set:
@@ -479,27 +507,28 @@ gatewayApi:
       X-Forwarded-Port: "80"
       X-Scheme: http
       X-Forwarded-Scheme: http
-  # One HTTPRoute <name>-<key> per entry, to the web service.
-  # bodyLimit, largeBody and idleTimeout need backendTrafficPolicy.enabled, blockedPathRegex needs httpRouteFilter.enabled; without it they are ignored.
-  # blockedPathRegex must match the whole raw path; bodyLimit buffers the request, which rules out WebSocket on the route.
+    # Also supported, as in a route's requestHeaders:
+    #   add: {X-Example: value}
+    #   remove: [X-Unwanted]                                  a route's own remove list replaces this one
+
+  # One HTTPRoute <name>-<key> per entry, to the web service. A field whose resource is switched off is ignored.
   httpRoutes: {}
   #  public:
   #    hostnames: ["{{ .Values.ingress.hostnameOverride }}"]
   #    servicePort: 80
   #    pathPrefixes: ["/"]
-  #    blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
-  #    bodyLimit: 4Mi
-  #    largeBody:
-  #      limit: 10Mi
-  #      pathPrefixes: ["/imports"]
   #    requestHeaders:
   #      set:
   #        X-Example: value
-  #      remove: []
   #    responseHeaders:
   #      add:
   #        Cache-Control: no-transform
   #    idleTimeout: 600s
+  #    bodyLimit: 4Mi
+  #    largeBody:
+  #      limit: 10Mi
+  #      pathPrefixes: ["/imports"]
+  #    blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
 
 keda:
   annotations: {}
