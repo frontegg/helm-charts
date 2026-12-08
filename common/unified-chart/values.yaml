@@ -443,36 +443,42 @@ ingresses:
       port: 80
     annotations:
 
-# Gateway API routes, rendered beside the ingresses only where gatewayApi.enabled is true.
+# Gateway API routes, rendered beside the ingresses. Every resource has its own switch, all off by default.
 gatewayApi:
-  enabled: false
   gateway:
     name: main
     namespace: envoy-gateway-system
-  # What only Envoy Gateway understands: the BackendTrafficPolicy, the blocked-path HTTPRouteFilter and the default headers.
-  envoyGateway:
+  # The standard HTTPRoute, one per httpRoutes entry; the switches below add to it and render nothing without it.
+  httpRoute:
+    enabled: false
+  # Envoy Gateway only: idle timeout, retries and the routes' bodyLimit / largeBody.
+  backendTrafficPolicy:
     enabled: false
     # The longest a stream may go without a byte, like the nginx proxy-read-timeout.
-    routeIdleTimeout: 55s
+    idleTimeout: 55s
     # Retried only when the backend never received the request, so nothing is delivered twice.
-    routeRetry:
+    retry:
       numRetries: 2
       retryOn:
         triggers:
           - connect-failure
           - refused-stream
           - reset-before-request
-    # Set on every route to what nginx sends, in Envoy's header format.
-    defaultRequestHeaders:
-      set:
-        X-Original-Forwarded-For: "%REQ(X-FORWARDED-FOR)%"
-        X-Forwarded-Host: "%REQ(:AUTHORITY)%"
-        X-Real-IP: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
-        X-Forwarded-Port: "80"
-        X-Scheme: http
-        X-Forwarded-Scheme: http
+  # Envoy Gateway only: the 403 on a route's blockedPathRegex.
+  httpRouteFilter:
+    enabled: false
+  # Set on every route to what nginx sends, in Envoy's header format.
+  defaultRequestHeaders:
+    enabled: false
+    set:
+      X-Original-Forwarded-For: "%REQ(X-FORWARDED-FOR)%"
+      X-Forwarded-Host: "%REQ(:AUTHORITY)%"
+      X-Real-IP: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+      X-Forwarded-Port: "80"
+      X-Scheme: http
+      X-Forwarded-Scheme: http
   # One HTTPRoute <name>-<key> per entry, to the web service.
-  # blockedPathRegex, bodyLimit, largeBody and idleTimeout need envoyGateway.enabled; without it they are ignored.
+  # bodyLimit, largeBody and idleTimeout need backendTrafficPolicy.enabled, blockedPathRegex needs httpRouteFilter.enabled; without it they are ignored.
   # blockedPathRegex must match the whole raw path; bodyLimit buffers the request, which rules out WebSocket on the route.
   httpRoutes: {}
   #  public:

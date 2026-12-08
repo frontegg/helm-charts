@@ -128,8 +128,13 @@ ingresses:
     pathType: Prefix
 
 gatewayApi:
-  enabled: true
-  envoyGateway:
+  httpRoute:
+    enabled: true
+  backendTrafficPolicy:
+    enabled: true
+  httpRouteFilter:
+    enabled: true
+  defaultRequestHeaders:
     enabled: true
   httpRoutes:
     public:
