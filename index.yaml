@@ -8909,6 +8909,18 @@ entries:
     version: 4.0.20
   unified-chart-staging:
   - apiVersion: v2
+    created: "2026-12-09T12:27:29.148971858Z"
+    description: Frontegg Unified Chart
+    digest: c065cd83fca42e7b42b65ccdd9f81a49ddb7f67c43811b4fef9194fc20d00793
+    maintainers:
+    - email: platform@frontegg.com
+      name: platform
+    name: unified-chart-staging
+    type: application
+    urls:
+    - https://github.com/frontegg/helm-charts/releases/download/unified-chart-staging-4.0.146/unified-chart-staging-4.0.146.tgz
+    version: 4.0.146
+  - apiVersion: v2
     created: "2026-12-08T15:43:52.390766808Z"
     description: Frontegg Unified Chart
     digest: f5c662411e1d3696e92dbf37d299ab67101f68bee0f37178b9acdb6768f4e19d
@@ -10639,4 +10651,4 @@ entries:
     urls:
     - https://github.com/frontegg/helm-charts/releases/download/webpush-service-0.3.2/webpush-service-0.3.2.tgz
     version: 0.3.2
-generated: "2026-12-08T15:43:52.391480812Z"
+generated: "2026-12-09T12:27:29.149932423Z"
