@@ -490,11 +490,10 @@ gatewayApi:
     #   public:
     #     blockedPathRegex: "(?i)(/|%2f)+(metrics|healthcheck)"
 
-  # Set on every route to what nginx sends, in Envoy's header format; a route's requestHeaders override them by name.
+  # Set on every route to what nginx sends; requestHeaders override by name. The Gateway sets X-Original-Forwarded-For, before Envoy adds its hop.
   defaultRequestHeaders:
     enabled: false
     set:
-      X-Original-Forwarded-For: "%REQ(X-FORWARDED-FOR)%"
       X-Forwarded-Host: "%REQ(:AUTHORITY)%"
       X-Real-IP: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
       X-Forwarded-Port: "80"
