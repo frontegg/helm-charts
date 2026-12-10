@@ -137,6 +137,12 @@ spec:
       nodeSelector:
         {{- tpl (. | toYaml) $top | nindent 8 }}
       {{- end }}
+      topologySpreadConstraints:
+        {{- if $values.web.topologySpreadConstraints }}
+        {{- tpl ($values.web.topologySpreadConstraints | toYaml) $top | nindent 8 }}
+        {{- else }}
+        {{- include "topologySpreadConstraints" (include "web.name" $top) | nindent 8 }}
+        {{- end }}
       {{- if $values.web.affinity }}
       affinity:
         {{- tpl ($values.web.affinity | toYaml) $top | nindent 8 }}

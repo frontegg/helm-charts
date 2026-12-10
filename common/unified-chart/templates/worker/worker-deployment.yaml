@@ -11,7 +11,7 @@ metadata:
 spec:
   {{- if $values.argoRollouts.enabled }}
   replicas: 0
-  {{- else if not $values.web.autoscaling.enabled }}
+  {{- else if not $values.worker.autoscaling.enabled }}
   replicas: {{ $values.worker.replicaCount }}
   {{- end }}
   revisionHistoryLimit: {{ $values.revisionHistoryLimit | default 2 }}
@@ -63,12 +63,13 @@ spec:
           {{- end }}
           image: "{{ $values.image.prefix }}{{ required ".Values.image.repository must be set" $values.image.repository }}:{{ include "appVersion" $top }}"
           imagePullPolicy: {{ $values.imagePullPolicy }}
-          {{- if or $values.externalSecret.enabled $values.web.additionalVolumeMounts }}
+          {{- $workerVolumeMounts := $values.worker.additionalVolumeMounts | default $values.web.additionalVolumeMounts }}
+          {{- if or $values.externalSecret.enabled $workerVolumeMounts }}
           volumeMounts:
             {{- if and $values.externalSecret.enabled $values.externalSecret.mountAsVolume }}
             {{- include "externalsecret.volumemount" $top | nindent 12 }}
             {{- end }}
-            {{- with $values.web.additionalVolumeMounts }}
+            {{- with $workerVolumeMounts }}
             {{- tpl . $top | nindent 12 }}
             {{- end }}
           {{- end }}
@@ -133,6 +134,12 @@ spec:
       nodeSelector:
       {{- tpl (. | toYaml) $top | nindent 8 }}
       {{- end }}
+      topologySpreadConstraints:
+        {{- if $values.worker.topologySpreadConstraints }}
+        {{- tpl ($values.worker.topologySpreadConstraints | toYaml) $top | nindent 8 }}
+        {{- else }}
+        {{- include "topologySpreadConstraints" (include "worker.name" $top) | nindent 8 }}
+        {{- end }}
       {{- if $values.worker.affinity }}
       affinity:
       {{- tpl ($values.worker.affinity | toYaml) $top | nindent 8 }}
@@ -150,7 +157,7 @@ spec:
                         - {{ include "worker.name" $top }}
                 topologyKey: "kubernetes.io/hostname"
       {{- end }}
-      {{- with $values.web.tolerations }}
+      {{- with $values.worker.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
   {{- end }}

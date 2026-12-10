@@ -203,3 +203,27 @@ app.frontegg.com/name: {{ include "name" . }}-hp
 {{- fail "nil value provided - check your values" }}
 {{- end }}
 {{- end }}
+
+{{/* Default pod spread for a component, expects the component name as context */}}
+{{- define "topologySpreadConstraints" -}}
+- maxSkew: 1
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: DoNotSchedule
+  nodeTaintsPolicy: Honor
+  labelSelector:
+    matchLabels:
+      app.frontegg.com/name: {{ . }}
+  matchLabelKeys:
+    - pod-template-hash
+    - rollouts-pod-template-hash
+- maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: ScheduleAnyway
+  nodeTaintsPolicy: Honor
+  labelSelector:
+    matchLabels:
+      app.frontegg.com/name: {{ . }}
+  matchLabelKeys:
+    - pod-template-hash
+    - rollouts-pod-template-hash
+{{- end -}}

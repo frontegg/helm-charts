@@ -170,6 +170,7 @@ web:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
   dnsConfig:
     options:
       - name: ndots
@@ -242,6 +243,7 @@ worker:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
   dnsConfig:
     options:
       - name: ndots
@@ -312,6 +314,7 @@ hp:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
   dnsConfig:
     options:
       - name: ndots
