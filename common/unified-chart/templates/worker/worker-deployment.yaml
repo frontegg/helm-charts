@@ -134,12 +134,10 @@ spec:
       nodeSelector:
       {{- tpl (. | toYaml) $top | nindent 8 }}
       {{- end }}
+      {{- with $values.worker.topologySpreadConstraints }}
       topologySpreadConstraints:
-        {{- if $values.worker.topologySpreadConstraints }}
-        {{- tpl ($values.worker.topologySpreadConstraints | toYaml) $top | nindent 8 }}
-        {{- else }}
-        {{- include "topologySpreadConstraints" (include "worker.name" $top) | nindent 8 }}
-        {{- end }}
+        {{- tpl (. | toYaml) $top | nindent 8 }}
+      {{- end }}
       {{- if $values.worker.affinity }}
       affinity:
       {{- tpl ($values.worker.affinity | toYaml) $top | nindent 8 }}

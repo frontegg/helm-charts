@@ -170,7 +170,27 @@ web:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  topologySpreadConstraints: []
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels:
+          app.frontegg.com/name: '{{ include "web.name" . }}'
+      matchLabelKeys:
+        - pod-template-hash
+        - rollouts-pod-template-hash
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels:
+          app.frontegg.com/name: '{{ include "web.name" . }}'
+      matchLabelKeys:
+        - pod-template-hash
+        - rollouts-pod-template-hash
   dnsConfig:
     options:
       - name: ndots
@@ -243,7 +263,27 @@ worker:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  topologySpreadConstraints: []
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels:
+          app.frontegg.com/name: '{{ include "worker.name" . }}'
+      matchLabelKeys:
+        - pod-template-hash
+        - rollouts-pod-template-hash
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels:
+          app.frontegg.com/name: '{{ include "worker.name" . }}'
+      matchLabelKeys:
+        - pod-template-hash
+        - rollouts-pod-template-hash
   dnsConfig:
     options:
       - name: ndots
@@ -314,7 +354,27 @@ hp:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  topologySpreadConstraints: []
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels:
+          app.frontegg.com/name: '{{ include "hp.name" . }}'
+      matchLabelKeys:
+        - pod-template-hash
+        - rollouts-pod-template-hash
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels:
+          app.frontegg.com/name: '{{ include "hp.name" . }}'
+      matchLabelKeys:
+        - pod-template-hash
+        - rollouts-pod-template-hash
   dnsConfig:
     options:
       - name: ndots
