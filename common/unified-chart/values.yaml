@@ -171,7 +171,7 @@ web:
   tolerations: []
   affinity: {}
   topologySpreadConstraints:
-    - maxSkew: 1
+    - maxSkew: 3
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: DoNotSchedule
       nodeTaintsPolicy: Honor
@@ -264,7 +264,7 @@ worker:
   tolerations: []
   affinity: {}
   topologySpreadConstraints:
-    - maxSkew: 1
+    - maxSkew: 3
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: DoNotSchedule
       nodeTaintsPolicy: Honor
@@ -355,7 +355,7 @@ hp:
   tolerations: []
   affinity: {}
   topologySpreadConstraints:
-    - maxSkew: 1
+    - maxSkew: 3
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: DoNotSchedule
       nodeTaintsPolicy: Honor
