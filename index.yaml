@@ -7537,6 +7537,18 @@ entries:
     version: 4.0.93
   unified-chart-production-au:
   - apiVersion: v2
+    created: "2026-12-14T12:42:21.592466685Z"
+    description: Frontegg Unified Chart
+    digest: 7ab5049c23ff7b2ad464de6b9b849d399cc2dea0d0e554f4a6b57aec1d184c0c
+    maintainers:
+    - email: platform@frontegg.com
+      name: platform
+    name: unified-chart-production-au
+    type: application
+    urls:
+    - https://github.com/frontegg/helm-charts/releases/download/unified-chart-production-au-4.0.147/unified-chart-production-au-4.0.147.tgz
+    version: 4.0.147
+  - apiVersion: v2
     created: "2026-11-05T11:36:28.167370372Z"
     description: Frontegg Unified Chart
     digest: 8772e2f6928768a7144f3f9f5361f3d7c77d98ca85d71683253426f51282ea82
@@ -10675,4 +10687,4 @@ entries:
     urls:
     - https://github.com/frontegg/helm-charts/releases/download/webpush-service-0.3.2/webpush-service-0.3.2.tgz
     version: 0.3.2
-generated: "2026-12-14T12:36:07.672873067Z"
+generated: "2026-12-14T12:42:21.59380885Z"
