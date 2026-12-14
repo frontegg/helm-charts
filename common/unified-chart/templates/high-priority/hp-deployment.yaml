@@ -138,6 +138,10 @@ spec:
       nodeSelector:
       {{- tpl (. | toYaml) $top | nindent 8 }}
       {{- end }}
+      {{- with $values.hp.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- tpl (. | toYaml) $top | nindent 8 }}
+      {{- end }}
       {{- if $values.hp.affinity }}
       affinity:
         {{- tpl ($values.hp.affinity | toYaml) $top | nindent 8 }}
