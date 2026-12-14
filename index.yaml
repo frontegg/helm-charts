@@ -8247,6 +8247,18 @@ entries:
     version: 4.0.20
   unified-chart-production-uk:
   - apiVersion: v2
+    created: "2026-12-14T12:36:07.671906899Z"
+    description: Frontegg Unified Chart
+    digest: da4a4feb2267ebb89703c71c5b7cb419b8aa7ca75073bbf8c8d00cf427d03e28
+    maintainers:
+    - email: platform@frontegg.com
+      name: platform
+    name: unified-chart-production-uk
+    type: application
+    urls:
+    - https://github.com/frontegg/helm-charts/releases/download/unified-chart-production-uk-4.0.147/unified-chart-production-uk-4.0.147.tgz
+    version: 4.0.147
+  - apiVersion: v2
     created: "2026-11-05T11:36:04.912929486Z"
     description: Frontegg Unified Chart
     digest: ec6aa52cb5edf3a4af8afb5d9ef66200dfea86c10cebca588e186010f4c68aa5
@@ -10663,4 +10675,4 @@ entries:
     urls:
     - https://github.com/frontegg/helm-charts/releases/download/webpush-service-0.3.2/webpush-service-0.3.2.tgz
     version: 0.3.2
-generated: "2026-12-14T11:38:08.408105285Z"
+generated: "2026-12-14T12:36:07.672873067Z"
