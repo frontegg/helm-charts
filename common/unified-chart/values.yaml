@@ -199,6 +199,8 @@ web:
 worker:
   enabled: false
   containerName: ""
+  mountExternalSecret: true
+  podSecurityContext: {}
   env: []
   #   - name: SOME_WORKER_VAR
   #     value: some_worker_value

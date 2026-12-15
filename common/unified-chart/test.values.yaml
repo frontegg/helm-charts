@@ -267,6 +267,9 @@ hp:
 
 worker:
   enabled: true
+  mountExternalSecret: false
+  podSecurityContext:
+    fsGroup: 1000
   resources:
     requests:
       cpu: 500m
