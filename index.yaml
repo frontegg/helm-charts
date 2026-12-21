@@ -5292,6 +5292,83 @@ entries:
     urls:
     - https://github.com/frontegg/helm-charts/releases/download/notification-service-0.1.5/notification-service-0.1.5.tgz
     version: 0.1.5
+  paperclip-operator:
+  - annotations:
+      artifacthub.io/category: ai-machine-learning
+      artifacthub.io/changes: |
+        - kind: added
+          description: World-class Artifact Hub metadata (logo, CRDs, images)
+        - kind: added
+          description: Helm chart OCI artifact is now cosign-signed (keyless)
+      artifacthub.io/crds: |
+        - kind: Instance
+          version: v1alpha1
+          name: instances.paperclip.inc
+          displayName: Paperclip Instance
+          description: Represents a managed Paperclip AI agent instance
+        - kind: PaperclipSelfConfig
+          version: v1alpha1
+          name: paperclipselfconfigs.paperclip.inc
+          displayName: Paperclip Self-Config
+          description: A request from an agent to modify its own Instance spec
+        - kind: PaperclipClusterDefaults
+          version: v1alpha1
+          name: paperclipclusterdefaults.paperclip.inc
+          displayName: Paperclip Cluster Defaults
+          description: Cluster-wide default settings applied to Paperclip instances
+      artifacthub.io/crdsExamples: |
+        - apiVersion: paperclip.inc/v1alpha1
+          kind: Instance
+          metadata:
+            name: my-paperclip
+          spec:
+            image:
+              repository: ghcr.io/paperclipai/paperclip
+              tag: "2026.0403"
+            deployment:
+              mode: authenticated
+              exposure: public
+      artifacthub.io/images: |
+        - name: paperclip-operator
+          image: ghcr.io/paperclipinc/paperclip-operator:v0.19.1 # x-release-please-version
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Website
+          url: https://paperclip.inc
+        - name: Documentation
+          url: https://paperclip.inc/docs/operators/paperclip
+        - name: OperatorHub
+          url: https://artifacthub.io/packages/olm/community-operators/paperclip-operator
+        - name: support
+          url: https://github.com/paperclipinc/paperclip-operator/issues
+      artifacthub.io/operator: "true"
+      artifacthub.io/operatorCapabilities: Seamless Upgrades
+      artifacthub.io/prerelease: "false"
+    apiVersion: v2
+    appVersion: 0.19.1
+    created: "2026-12-21T11:59:13.424788262Z"
+    description: Kubernetes operator for managing Paperclip instances - the open-source
+      AI agent orchestration platform
+    digest: eb7f3fc17710de2f04e8effed809c5171ec1285264345fe6698d2d58d8671e6c
+    home: https://github.com/paperclipinc/paperclip-operator
+    icon: https://paperclip.inc/favicon.svg
+    keywords:
+    - paperclip
+    - ai
+    - agents
+    - orchestration
+    - operator
+    kubeVersion: '>=1.28.0-0'
+    maintainers:
+    - name: paperclipinc
+      url: https://github.com/paperclipinc
+    name: paperclip-operator
+    sources:
+    - https://github.com/paperclipinc/paperclip-operator
+    type: application
+    urls:
+    - https://github.com/frontegg/helm-charts/releases/download/paperclip-operator-0.19.1/paperclip-operator-0.19.1.tgz
+    version: 0.19.1
   proxysql:
   - apiVersion: v2
     appVersion: 2.6.1
@@ -10687,4 +10764,4 @@ entries:
     urls:
     - https://github.com/frontegg/helm-charts/releases/download/webpush-service-0.3.2/webpush-service-0.3.2.tgz
     version: 0.3.2
-generated: "2026-12-14T12:42:21.59380885Z"
+generated: "2026-12-21T11:59:13.425712651Z"
