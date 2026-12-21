@@ -1,5 +1,6 @@
 {{- $top := . -}}
 {{- $values := $top.Values -}}
+{{- $mountSecret := and $values.externalSecret.enabled $values.worker.mountExternalSecret -}}
 {{- if $values.worker.enabled }}
 ---
 apiVersion: apps/v1
@@ -34,6 +35,10 @@ spec:
       {{- if $values.serviceAccount.enabled }}
       serviceAccountName: {{ include "service.account.name" $top}}
       {{- end }}
+      {{- with $values.worker.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: {{ $values.worker.terminationGracePeriodSeconds | default 30 }}
       {{- with $values.worker.dnsConfig }}
       dnsConfig:
@@ -43,9 +48,9 @@ spec:
       imagePullSecrets:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if or $values.externalSecret.enabled $values.worker.additionalVolumes }}
+      {{- if or $mountSecret $values.worker.additionalVolumes }}
       volumes:
-        {{- if and $values.externalSecret.enabled $values.externalSecret.mountAsVolume }}
+        {{- if and $mountSecret $values.externalSecret.mountAsVolume }}
         - name: secret-volume
           secret:
             secretName: {{ include "secret.name" $top }}
@@ -63,9 +68,9 @@ spec:
           {{- end }}
           image: "{{ $values.image.prefix }}{{ required ".Values.image.repository must be set" $values.image.repository }}:{{ include "appVersion" $top }}"
           imagePullPolicy: {{ $values.imagePullPolicy }}
-          {{- if or $values.externalSecret.enabled $values.worker.additionalVolumeMounts }}
+          {{- if or $mountSecret $values.worker.additionalVolumeMounts }}
           volumeMounts:
-            {{- if and $values.externalSecret.enabled $values.externalSecret.mountAsVolume }}
+            {{- if and $mountSecret $values.externalSecret.mountAsVolume }}
             {{- include "externalsecret.volumemount" $top | nindent 12 }}
             {{- end }}
             {{- with $values.worker.additionalVolumeMounts }}
