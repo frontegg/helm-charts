@@ -44,7 +44,7 @@ Routing:
     kubectl get ingress {{ include "fullname" . }} --namespace {{ .Release.Namespace }}
 {{- else }}
   No Ingress was created (ingress.enabled is false). Front both services with your own
-  ingress or API gateway, preserving the Host header (must match env.fronteggMcpGwHost).
+  ingress or API gateway, preserving the Host header (must be the host of env.hybridAuthHost).
   Route the auth paths below to -auth; send everything else to -gw. Declare the auth
   paths BEFORE the catch-all "/" on order-based routers.
 {{- end }}
@@ -58,7 +58,6 @@ Routing:
 
   {{ include "fullname" . }}-gw (port {{ .Values.mcpGw.port }}):
     - / (all other paths)
-
 {{- if eq (.Values.env.eventStdoutEnabled | default "") "true" }}
 
 Event delivery:

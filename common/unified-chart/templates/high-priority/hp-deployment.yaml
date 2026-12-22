@@ -16,6 +16,10 @@ spec:
   {{- else if not $values.web.autoscaling.enabled }}
   replicas: {{ $values.hp.replicaCount }}
   {{- end }}
+  {{- with $values.hp.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "hp.selector.labels" $top | nindent 6 }}
@@ -32,6 +36,10 @@ spec:
       serviceAccountName: {{ include "service.account.name" $top }}
       {{- end }}
       terminationGracePeriodSeconds: {{ $values.hp.terminationGracePeriodSeconds | default 30 }}
+      {{- with $values.hp.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with $values.imagePullSecrets }}
       imagePullSecrets:
       {{- toYaml . | nindent 8 }}
@@ -123,16 +131,20 @@ spec:
           {{- with $values.hp.args }}
           args:
             {{- range . }}
-            - {{ . | quote  }}
+            - {{ tpl . $top | quote }}
             {{- end }}
           {{- end }}
       {{- with $values.hp.nodeSelector }}
       nodeSelector:
-      {{- toYaml . | nindent 8 }}
+      {{- tpl (. | toYaml) $top | nindent 8 }}
+      {{- end }}
+      {{- with $values.hp.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- tpl (. | toYaml) $top | nindent 8 }}
       {{- end }}
       {{- if $values.hp.affinity }}
       affinity:
-        {{- tpl ($values.hp.affinity | toYaml) $top | toYaml | nindent 8 }}
+        {{- tpl ($values.hp.affinity | toYaml) $top | nindent 8 }}
       {{- else }}
       affinity:
         podAntiAffinity:

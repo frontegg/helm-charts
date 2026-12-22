@@ -11,10 +11,14 @@ metadata:
 spec:
   {{- if $values.argoRollouts.enabled }}
   replicas: 0
-  {{- else if not $values.web.autoscaling.enabled }}
+  {{- else if not $values.worker.autoscaling.enabled }}
   replicas: {{ $values.worker.replicaCount }}
   {{- end }}
   revisionHistoryLimit: {{ $values.revisionHistoryLimit | default 2 }}
+  {{- with $values.worker.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "worker.selector.labels" $top | nindent 6 }}
@@ -31,6 +35,10 @@ spec:
       serviceAccountName: {{ include "service.account.name" $top}}
       {{- end }}
       terminationGracePeriodSeconds: {{ $values.worker.terminationGracePeriodSeconds | default 30 }}
+      {{- with $values.worker.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with $values.imagePullSecrets }}
       imagePullSecrets:
       {{- toYaml . | nindent 8 }}
@@ -55,12 +63,12 @@ spec:
           {{- end }}
           image: "{{ $values.image.prefix }}{{ required ".Values.image.repository must be set" $values.image.repository }}:{{ include "appVersion" $top }}"
           imagePullPolicy: {{ $values.imagePullPolicy }}
-          {{- if or $values.externalSecret.enabled $values.web.additionalVolumeMounts }}
+          {{- if or $values.externalSecret.enabled $values.worker.additionalVolumeMounts }}
           volumeMounts:
             {{- if and $values.externalSecret.enabled $values.externalSecret.mountAsVolume }}
             {{- include "externalsecret.volumemount" $top | nindent 12 }}
             {{- end }}
-            {{- with $values.web.additionalVolumeMounts }}
+            {{- with $values.worker.additionalVolumeMounts }}
             {{- tpl . $top | nindent 12 }}
             {{- end }}
           {{- end }}
@@ -118,12 +126,16 @@ spec:
           {{- with $values.worker.args }}
           args:
             {{- range . }}
-            - {{ . | quote  }}
+            - {{ tpl . $top | quote }}
             {{- end }}
           {{- end }}
       {{- with $values.worker.nodeSelector }}
       nodeSelector:
-      {{- toYaml . | nindent 8 }}
+      {{- tpl (. | toYaml) $top | nindent 8 }}
+      {{- end }}
+      {{- with $values.worker.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- tpl (. | toYaml) $top | nindent 8 }}
       {{- end }}
       {{- if $values.worker.affinity }}
       affinity:
@@ -142,7 +154,7 @@ spec:
                         - {{ include "worker.name" $top }}
                 topologyKey: "kubernetes.io/hostname"
       {{- end }}
-      {{- with $values.web.tolerations }}
+      {{- with $values.worker.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
   {{- end }}

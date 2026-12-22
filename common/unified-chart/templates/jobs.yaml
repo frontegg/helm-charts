@@ -39,6 +39,10 @@ spec:
       serviceAccountName: {{ include "service.account.name" $top }}
       {{- end }}
       restartPolicy: {{ .restartPolicy | default "Never" }}
+      {{- with (.dnsConfig | default $values.defaults.jobs.dnsConfig) }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with $values.imagePullSecrets }}
       imagePullSecrets :
         {{- toYaml . | nindent 8 }}
@@ -95,7 +99,7 @@ spec:
             {{- end }}
           args:
             {{- range .args }}
-            - {{ . | quote  }}
+            - {{ tpl . $top | quote }}
             {{- end }}
           resources:
             {{- if .resources }}
@@ -105,7 +109,7 @@ spec:
             {{- end }}
       {{- if $values.nodeSelector }}
       nodeSelector:
-      {{- toYaml $values.nodeSelector | nindent 8 }}
+      {{- tpl ($values.nodeSelector | toYaml) $top | nindent 8 }}
       {{- end }}
       {{- if $values.tolerations }}
       tolerations:

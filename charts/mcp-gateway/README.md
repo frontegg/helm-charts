@@ -47,13 +47,69 @@ env:
   vendorClientId: "<frontegg-vendor-client-id>"
   vendorClientSecret: "<frontegg-vendor-client-secret>"
   applicationId: "<frontegg-application-id>"
-  fronteggMcpGwHost: "mcp.example.com"                 # external host, no scheme
-  externalAuthorizationUrl: "https://mcp.example.com"  # same host, with scheme
-  hybridAuthHost: "https://auth.example.com"
+  fronteggMcpGwHost: "<id>.mcp-gw.frontegg.com"  # your Frontegg cloud MCP gateway host, no scheme
+  hybridAuthHost: "https://mcp.example.com"      # public URL clients use to reach this gateway
 ```
 
 To keep secrets out of your values file, put them in a Secret you manage yourself and
 reference it with `existingSecret` — see [Configuration](#configuration).
+
+### Registry access
+
+Frontegg publishes the images to Docker Hub and to Amazon ECR. Pick one with `imageRegistry`:
+
+| `imageRegistry` | Images pulled from | Authentication |
+|---|---|---|
+| `dockerhub` (default) | `docker.io/fronteggcustomers` | Pull secret with the token Frontegg gives you |
+| `aws` | Frontegg's Amazon ECR (`us-east-1`) | Your nodes' IAM role, once Frontegg has granted your AWS account access |
+| Any other value, e.g. `registry.example.com/frontegg` | Your own mirror: `<imageRegistry>/hybrid-agen-co-{auth,gw}` | Whatever your mirror needs |
+
+#### Docker Hub (default)
+
+Create a pull secret in the release namespace and reference it from your values:
+
+```bash
+kubectl create secret docker-registry frontegg-registry \
+  --docker-server=https://index.docker.io/v1/ \
+  --docker-username=fronteggcustomers \
+  --docker-password='<token from Frontegg>'
+```
+
+```yaml
+imagePullSecrets:
+  - name: frontegg-registry
+```
+
+Use `https://index.docker.io/v1/` as `--docker-server`: kubelet falls back to that key for
+Docker Hub images, so the secret works with or without the `docker.io/` host prefix.
+
+#### Amazon ECR (AWS)
+
+Available on request: send Frontegg the AWS account ID your cluster runs in. Frontegg adds a
+repository policy on `docker-hub/frontegg/hybrid-agen-co-auth` and `-gw` that lets that account
+pull (`ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, `ecr:BatchCheckLayerAvailability`).
+Every image a chart version pins is already cached there. Then:
+
+```yaml
+imageRegistry: aws
+```
+
+- No `imagePullSecrets`: EKS nodes pull with their IAM role. The managed policy
+  `AmazonEC2ContainerRegistryReadOnly` on the node role covers your side.
+- Remove any `mcpAuth.repository` / `mcpGw.repository` override: it takes precedence over
+  `imageRegistry`.
+- The registry is in `us-east-1`. Nodes need a route to `*.dkr.ecr.us-east-1.amazonaws.com`
+  (internet, or an ECR interface endpoint in `us-east-1`); an ECR VPC endpoint in another region
+  doesn't reach it.
+
+#### Your own registry
+
+Mirror `hybrid-agen-co-auth` and `hybrid-agen-co-gw` (same names and tags) into your registry,
+for example with an ECR pull-through cache of the Docker Hub organization, and set:
+
+```yaml
+imageRegistry: registry.example.com/frontegg   # images: <imageRegistry>/hybrid-agen-co-{auth,gw}
+```
 
 ## Routing
 
@@ -67,7 +123,7 @@ Both services share one external hostname; only the path differs. Route the auth
 | `/authorize`                                  | GET    | `mcp-auth`   |
 | `/token`                                      | POST   | `mcp-auth`   |
 | `/dcr/register`                               | POST   | `mcp-auth`   |
-| `/integration-callback`, `/integration-callback/implicit` | GET, POST | `mcp-auth` |
+| `/integration-callback`, `/integration-callback/*` | GET, POST | `mcp-auth` |
 | `/security-stepup-verify`                     | GET    | `mcp-auth`   |
 | `/external-mcp/*`                             | GET, POST | `mcp-auth` |
 | Everything else (`/`)                         | *      | `mcp-gw`     |
@@ -75,7 +131,7 @@ Both services share one external hostname; only the path differs. Route the auth
 Router requirements:
 
 - **Specificity/order:** auth paths must take priority over the catch-all `/` (declare them first on order-based routers).
-- **Host header preservation:** the incoming `Host` must match `env.fronteggMcpGwHost` — both services use it to validate issuer URLs.
+- **Host header preservation:** pass the original `Host` through. It must be the host of `env.hybridAuthHost`, the public URL clients connect to; the services build the OAuth protected-resource metadata from it.
 - **Single external hostname:** both services share one external host.
 - **Context path segments:** every auth path above must also match with a `/ctx/<base64url>/`
   segment on either side — `/ctx/<base64url>/dcr/register` and
@@ -143,9 +199,10 @@ For secrets, you have two options:
 | `vendorClientId`           | `""`      | Frontegg vendor client ID. |
 | `vendorClientSecret`       | `""`      | Frontegg vendor client secret. |
 | `applicationId`            | `""`      | Frontegg application ID. |
-| `fronteggMcpGwHost`        | `""`      | External hostname of the gateway, **without** scheme. |
-| `externalAuthorizationUrl` | `""`      | Same hostname **with** scheme; published as the OAuth issuer. |
-| `hybridAuthHost`           | `""`      | URL of your hybrid auth service, with scheme. |
+| `fronteggMcpGwHost`        | `""`      | Your **Frontegg cloud** MCP gateway host, **without** scheme (for example `<id>.mcp-gw.frontegg.com`). The gateway reads your signing keys and feature flags from it and publishes `https://<fronteggMcpGwHost>` to MCP clients as the OAuth authorization server. Not the host this chart is served on. |
+| `hybridAuthHost`           | `""`      | Public URL clients use to reach this gateway, with scheme (for example `https://mcp.example.com`). Integration OAuth callbacks and step-up links point here. |
+
+Both pods check these at startup: without `fronteggMcpGwHost` they log `FRONTEGG_MCP_GW_HOST env var is required` and exit; without `hybridAuthHost` they log an error and keep running, but integration OAuth callbacks fail.
 
 ### Optional environment (`env`, commented out by default)
 
@@ -157,6 +214,9 @@ For secrets, you have two options:
 | `eventWebhookProvider`       | Where to forward audit events: `datadog` \| `splunk` \| `coralogix` \| `webhook`. |
 | `eventWebhookUrl`            | Destination URL for the event webhook. |
 | `eventWebhookSecret`         | Secret used to authorize event webhook deliveries. |
+| `hybridCacheMaxStalenessSeconds` | How long cached control-plane data keeps being served while the control plane is unavailable. Default `"86400"` (24h); `"0"` disables it. See [Control plane outages](#control-plane-outages). |
+| `toolSearchMode`             | `cloud` (default) searches tools in the control plane and locally while it is unavailable; `local` only searches locally. See [Local tool search](#local-tool-search). |
+| `externalAuthorizationUrl`   | **Deprecated.** Read only when `fronteggMcpGwHost` is unset, as the source of that host. The authorization server is always `https://<fronteggMcpGwHost>`. |
 
 To add any other env var, just add a key under `env`.
 
@@ -234,20 +294,74 @@ To keep the key out of Helm values, provide it as `SECRET_ENCRYPTION_KEY` in an
 `existingSecret` (see [Referencing an existing Secret](#referencing-an-existing-secret))
 instead of setting `secretEncryptionKey` inline.
 
+### MCP servers in your network
+
+Admins can connect MCP servers that only your network reaches. The Agen dashboard opens an
+import window on this gateway, and `mcp-auth` lists the server's tools from inside your
+network and saves them to the control plane. To enable it:
+
+- Route `POST /external-mcp/import` to `mcp-auth` (see [Routing](#routing)).
+- In the Agen dashboard, set **Hybrid Gateway URL** in the MCP settings to `hybridAuthHost`.
+- Admins open the import window from their browser, so the browser must reach
+  `hybridAuthHost`, as it already must for OAuth callbacks.
+
+The import authenticates to the MCP server the same way tool calls do: with the server's
+headers, its client credentials (decrypted with `secretEncryptionKey` when set), or the
+admin's own sign-in, redirected back to `/external-mcp/callback`.
+
+### Control plane outages
+
+The gateway caches control-plane data (tools, policies, configuration) in your Redis. If
+the control plane is unavailable when the cache is due for a refresh, the gateway keeps
+serving the last data it fetched, for up to `hybridCacheMaxStalenessSeconds` (24h by
+default). Requests to the control plane time out after 10 seconds, so an unresponsive
+control plane falls back to the cache instead of stalling requests.
+
+### Local tool search
+
+`mcp-gw` can search tools itself, with the same embedding model and ranking as the
+control plane, from a search index it caches in your Redis:
+
+- `toolSearchMode: "cloud"` (default) — searches in the control plane, and locally while
+  it is unavailable.
+- `toolSearchMode: "local"` — only searches locally; queries never leave your network.
+  Searches fail, rather than fall back to the control plane, if local search is unavailable.
+
+The embedding model (about 23 MB) is downloaded on the first local search, so `mcp-gw`
+needs outbound HTTPS access to `huggingface.co`. Files are verified by checksum.
+
+Only needed if you run with `readOnlyRootFilesystem: true`: the model is written under
+`/tmp`, which is then read-only, so mount a writable volume there. With the chart's
+defaults `/tmp` is writable and nothing is needed.
+
+```yaml
+volumes:
+  - name: tmp
+    emptyDir: {}
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp
+```
+
+Loading the model adds about 90 MB of memory to an `mcp-gw` pod, which the default
+`mcpGw.resources` account for.
+
 ### Common values
 
 | Key                                             | Default | Description |
 |-------------------------------------------------|---------|-------------|
-| `mcpAuth.repository` / `mcpGw.repository`        | Frontegg ECR | Container images (managed by Frontegg). |
-| `mcpAuth.tag` / `mcpGw.tag`                       | pinned  | **Do not override** — upgrade the chart version to pick up new images. |
+| `imageRegistry`                                   | `dockerhub` | Where both images come from: `dockerhub`, `aws`, or your own registry and namespace (`<imageRegistry>/hybrid-agen-co-{auth,gw}`) — see [Registry access](#registry-access). Must not be empty. |
+| `mcpAuth.repository` / `mcpGw.repository`        | `""`    | Full image path without tag for one image; overrides `imageRegistry`. Leave empty unless you mirror the images under different names. |
+| `mcpAuth.tag` / `mcpGw.tag`                       | `""` (the chart's `appVersion`) | **Do not override** — upgrade the chart version to pick up new images. |
 | `mcpAuth.port` / `mcpGw.port`                     | `8080`  | Container/Service port. |
-| `mcpAuth.resources` / `mcpGw.resources`           | 200m CPU / 256Mi req, 512Mi limit | Per-component resources. |
+| `mcpAuth.resources` / `mcpGw.resources`           | `mcp-auth`: 200m CPU / 256Mi req, 512Mi limit; `mcp-gw`: 200m CPU / 512Mi req, 1Gi limit | Per-component resources. |
 | `service.type`                                    | `ClusterIP` | Service type for both components. |
 | `ingress.*`                                       | `enabled: false` | Optional ingress-nginx Ingress — see [Built-in Ingress](#built-in-ingress). |
 | `autoscaling.mcpAuth` / `autoscaling.mcpGw`       | `enabled: false`, 1–100 replicas @ 80% CPU | Per-component HPA. When enabled, the Deployment's `replicas` is omitted so the HPA manages it. |
 | `serviceAccount.create` / `serviceAccount.name`   | `true` / `""` | Set `create: false` + `name` to reuse an existing SA. |
 | `nodeSelector`, `tolerations`, `affinity`, `podAnnotations`, `podLabels`, `podSecurityContext`, `securityContext` | `{}` / `[]` | Applied to **both** deployments. |
-| `imagePullSecrets`, `volumes`, `volumeMounts`     | `[]`    | Standard pod-level options. |
+| `imagePullSecrets`                                | `[]`    | Pull secret for Docker Hub — see [Registry access](#registry-access). Not needed for ECR on EKS. |
+| `volumes`, `volumeMounts`                         | `[]`    | Standard pod-level options. |
 
 Enable autoscaling per component:
 
@@ -282,3 +396,61 @@ persistent state (Redis lives externally).
 helm repo update
 helm upgrade mcp-gateway frontegg/mcp-gateway --version <new-chart-version> -f my-values.yaml
 ```
+
+### Versioning
+
+Chart versions follow [Semantic Versioning](https://semver.org). The chart's `appVersion`
+is the tag of the images it ships.
+
+- **Major** — you must change something, or should review a behavior change: a removed or
+  renamed setting, a new route, new required network access, higher resource requests, or a
+  changed security or access default.
+- **Minor** — new images and optional features; no changes required on your side.
+- **Patch** — chart or documentation fixes on the same images.
+
+### Upgrading to 2.3.0
+
+Ships image `8f40ac7`. No changes are required on your side.
+
+- The gateway accepts M2M access tokens (`userAccessToken`, `tenantAccessToken`) once Frontegg
+  enables them for your application. The token's `applicationId` must match `env.applicationId`.
+
+### Upgrading to 2.2.0
+
+Adds the `POST /external-mcp/import` route for [MCP servers in your network](#mcp-servers-in-your-network).
+Route it to `<release>-mcp-gateway-auth` with the other auth paths if you use that feature.
+
+### Upgrading to 2.0.0
+
+Images moved from Frontegg's internal registry to the `fronteggcustomers` Docker Hub
+organization, and pulling now requires a credential:
+
+1. Obtain a pull token from Frontegg.
+2. Create the `frontegg-registry` pull secret and set `imagePullSecrets` as described in
+   [Registry access](#registry-access).
+3. Remove any `mcpAuth.repository` / `mcpGw.repository` override that points at
+   `527305576865.dkr.ecr.us-east-1.amazonaws.com`. From 2.1.0, set `imageRegistry: aws` instead
+   if you pull from Frontegg's ECR.
+
+This release also ships image `7719250`, which changes how the gateway authenticates and is
+configured:
+
+- **`fronteggMcpGwHost` is your Frontegg cloud MCP gateway host**, not the host this chart is
+  served on. The gateway reads your signing keys and feature flags from it. Set `hybridAuthHost`
+  to the public URL clients use, and make your router pass that host through as `Host`.
+- **`externalAuthorizationUrl` is deprecated.** The authorization server is
+  `https://<fronteggMcpGwHost>`. You can remove it once `fronteggMcpGwHost` is set.
+- **Startup checks.** Pods exit at startup when `fronteggMcpGwHost` (or the deprecated
+  `externalAuthorizationUrl`) is missing. A missing `hybridAuthHost` is logged as an error.
+- **Tenant and user access tokens are rejected** with 401. User tokens and machine tokens are
+  unaffected.
+- **Requests carry the token's real claims** (tenant, user, application, session). Data the
+  gateway keyed by tenant in your Redis resets once: approved policy bypasses (users approve
+  again), rate-limit counters and the user-groups cache.
+- **Tokens are checked against `applicationId`.** A token issued for another application is
+  rejected when `applicationId` is set.
+- **`hybridCacheMaxStalenessSeconds: "0"`** now caches signing keys for an hour, as other
+  control-plane data, instead of fetching them on every request.
+- **Integration tool results are compact JSON** instead of pretty-printed JSON.
+- **MCP clients that send no OAuth scope now sign in.** The gateway requests
+  `openid profile email` for them.
