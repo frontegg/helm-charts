@@ -212,6 +212,9 @@ worker:
   # - name: vol-acl-config
   #   mountPath: /etc/smokescreen/acl.yaml
   #   subPath: acl.yaml
+  pdb:
+    enabled: true
+    maxUnavailable: 10%
   service:
     labels: {}
     type: ClusterIP
