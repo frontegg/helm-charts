@@ -221,3 +221,14 @@ app.frontegg.com/name: {{ include "name" . }}-hp
 {{- end }}
 {{- toYaml $modifier }}
 {{- end -}}
+
+{{- define "topology.spread.constraints" -}}
+{{- $autoscaling := .component.autoscaling }}
+{{- $minReplicas := ternary $autoscaling.minReplicas .component.replicaCount $autoscaling.enabled | int }}
+{{- $defaultMaxSkew := div $minReplicas 3 | max 1 | min 3 }}
+{{- $constraints := list }}
+{{- range .component.topologySpreadConstraints }}
+{{- $constraints = append $constraints (merge (dict) . (dict "maxSkew" $defaultMaxSkew)) }}
+{{- end }}
+{{- tpl (toYaml $constraints) .top }}
+{{- end -}}
