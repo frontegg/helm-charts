@@ -139,7 +139,7 @@ spec:
       {{- end }}
       {{- with $values.web.topologySpreadConstraints }}
       topologySpreadConstraints:
-        {{- tpl (. | toYaml) $top | nindent 8 }}
+        {{- include "topology.spread.constraints" (dict "component" $values.web "top" $top) | nindent 8 }}
       {{- end }}
       {{- if $values.web.affinity }}
       affinity:
