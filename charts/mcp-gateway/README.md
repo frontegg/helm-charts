@@ -417,8 +417,9 @@ is the tag of the images it ships.
 
 `cryptoKey` is now required. The images are the same as in 2.3.0 (`8f40ac7`).
 
-1. If you already set `env.cryptoKey`, or `CRYPTO_KEY` in your `existingSecret`, keep it. No other
-   change is required.
+1. If you already set `env.cryptoKey`, or `CRYPTO_KEY` in your `existingSecret`, and the key is 32
+   bytes long in UTF-8, keep it. If you set it under another name, such as `env.CRYPTO_KEY`, rename it
+   to `env.cryptoKey` and keep the value. No other change is required.
 2. Otherwise generate a key with `openssl rand -hex 16`. Before you run `helm upgrade`, finish or
    discard pending authorization requests, then follow
    [Set or change the key](#set-or-change-the-key).
