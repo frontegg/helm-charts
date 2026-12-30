@@ -47,7 +47,7 @@ env:
   applicationId: "<frontegg-application-id>"
   fronteggMcpGwHost: "<id>.mcp-gw.frontegg.com"  # your Frontegg cloud MCP gateway host, no scheme
   hybridAuthHost: "https://mcp.example.com"      # public URL clients use to reach this gateway
-  cryptoKey: "<32-character-key>"                # openssl rand -hex 16
+  cryptoKey: "<32-byte-key>"                     # openssl rand -hex 16
 ```
 
 To keep secrets out of your values file, put them in a Secret you manage yourself and
@@ -168,7 +168,7 @@ For secrets, you have two options:
 | `applicationId`            | `""`      | Frontegg application ID. |
 | `fronteggMcpGwHost`        | `""`      | Your **Frontegg cloud** MCP gateway host, **without** scheme (for example `<id>.mcp-gw.frontegg.com`). The gateway reads your signing keys and feature flags from it and publishes `https://<fronteggMcpGwHost>` to MCP clients as the OAuth authorization server. Not the host this chart is served on. |
 | `hybridAuthHost`           | `""`      | Public URL clients use to reach this gateway, with scheme (for example `https://mcp.example.com`). Integration OAuth callbacks and step-up links point here. |
-| `cryptoKey`                | `""`      | 32-character key the gateway encrypts OAuth state, authorization links and cached integration tokens with. See [Encryption key](#encryption-key). |
+| `cryptoKey`                | `""`      | 32-byte key the gateway encrypts OAuth state, authorization links and cached integration tokens with. See [Encryption key](#encryption-key). |
 
 Both pods check the hosts at startup: without `fronteggMcpGwHost` they log `FRONTEGG_MCP_GW_HOST env var is required` and exit; without `hybridAuthHost` they log an error and keep running, but integration OAuth callbacks fail.
 
@@ -236,17 +236,31 @@ authorization links and the integration tokens they cache in Redis. Generate it 
 openssl rand -hex 16
 ```
 
-- It must be exactly **32 ASCII characters**. The gateway uses them as they are as the AES-256 key, so
-  don't Base64- or hex-encode a 32-byte key: the result is longer than 32 characters.
+- It must be exactly **32 bytes** when encoded as UTF-8. The command prints 32 ASCII characters,
+  which are 32 bytes. If your existing key is 32 bytes long, keep it.
+- The gateway uses the value as it is as the AES-256 key, so don't Base64- or hex-encode a 32-byte
+  key: the result is longer than 32 bytes.
 - Use a different value than `secretEncryptionKey`, which you share with Frontegg. `cryptoKey` stays
   in your deployment.
-- Keep the value across upgrades. After a change, users who are in the middle of a sign-in or an
-  authorization start it again, and cached integration tokens are fetched again. Connections that
-  users already authorized are not affected.
+- Keep the value across upgrades.
 
 To keep the key out of Helm values, provide it as `CRYPTO_KEY` in an `existingSecret` (see
 [Referencing an existing Secret](#referencing-an-existing-secret)) and leave `env.cryptoKey` empty.
 The chart can't read that Secret, so make sure it contains a valid key.
+
+#### Set or change the key
+
+Follow these steps when you set the key for the first time and whenever you change it:
+
+1. Finish or discard pending authorization requests.
+2. Set the key, run `helm upgrade`, and wait until both `mcp-auth` and `mcp-gw` finish rolling out
+   with the same key. If the key is in an `existingSecret`, restart both deployments after you
+   update it.
+3. Start a new call for any request that still needs to run. Don't retry a request from before the
+   change, even if its authorization already finished.
+
+Users who are in the middle of a sign-in start it again, and the gateway fetches cached integration
+tokens again. Connections that users already authorized are not affected.
 
 ### Event delivery
 
@@ -405,15 +419,13 @@ is the tag of the images it ships.
 
 1. If you already set `env.cryptoKey`, or `CRYPTO_KEY` in your `existingSecret`, keep it. No other
    change is required.
-2. Otherwise generate a key with `openssl rand -hex 16` and set it as `env.cryptoKey`, or add it as
-   `CRYPTO_KEY` to your `existingSecret`. See [Encryption key](#encryption-key).
+2. Otherwise generate a key with `openssl rand -hex 16`. Before you run `helm upgrade`, finish or
+   discard pending authorization requests, then follow
+   [Set or change the key](#set-or-change-the-key).
 
 Without a key, `helm upgrade` stops with `env.cryptoKey is required` and leaves the running release
 as it is. If you use `existingSecret`, the chart can't check the key for you: add it before you
 upgrade, because upcoming image versions exit at startup without one.
-
-When you set the key for the first time, users who are in the middle of a sign-in or an authorization
-during the upgrade start it again.
 
 ### Upgrading to 2.3.0
 

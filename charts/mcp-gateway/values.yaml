@@ -162,7 +162,7 @@ env:
   fronteggMcpGwHost: ""
   # Public URL clients use to reach this gateway, with scheme, e.g. https://mcp.example.com.
   hybridAuthHost: ""
-  # Required: exactly 32 ASCII characters, e.g. the output of `openssl rand -hex 16`. Keep it across upgrades.
+  # Required: exactly 32 bytes in UTF-8, e.g. the output of `openssl rand -hex 16`. Keep it across upgrades.
   # Leave empty only when existingSecret provides CRYPTO_KEY.
   cryptoKey: ""
   # secretEncryptionKey: ""
