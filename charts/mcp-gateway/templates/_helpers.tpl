@@ -104,12 +104,12 @@ Convert camelCase to UPPER_SNAKE_CASE
 {{/*
 Stops the install when env.cryptoKey is missing or is not a 32-byte AES-256 key, instead of failing in
 the pods. The chart can't read existingSecret, so a key that comes from there is not checked.
-Other env names that become CRYPTO_KEY are rejected: they would skip this check, and override the key
-or the Secret.
+Other env names that become CRYPTO_KEY are rejected when they have a value: they would skip this check,
+and override the key or the Secret. The deployments leave empty values out.
 */}}
 {{- define "validateCryptoKey" -}}
-{{- range $name, $_ := .Values.env -}}
-{{- if and (ne $name "cryptoKey") (eq (include "toEnvVarName" $name) "CRYPTO_KEY") -}}
+{{- range $name, $value := .Values.env -}}
+{{- if and (ne $name "cryptoKey") (eq (include "toEnvVarName" $name) "CRYPTO_KEY") (ne (toString $value) "") -}}
 {{- fail (printf "env.%s sets CRYPTO_KEY too. Rename it to env.cryptoKey and keep its value" $name) -}}
 {{- end -}}
 {{- end -}}

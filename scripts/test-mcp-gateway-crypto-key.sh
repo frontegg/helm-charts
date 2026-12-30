@@ -52,6 +52,7 @@ rejects "another name with a Secret" "env.CRYPTO_KEY sets CRYPTO_KEY too" "${sec
 renders "a valid key" "$key" --set-string "env.cryptoKey=$key"
 renders "a valid multibyte key" "$multibyte_key" --set-string "env.cryptoKey=$multibyte_key"
 renders "a valid key next to a Secret" "$key" "${secret[@]}" --set-string "env.cryptoKey=$key"
+renders "a valid key next to an empty second name" "$key" --set-string "env.cryptoKey=$key" --set-string env.CRYPTO_KEY=
 renders "a Secret without an inline key" "" "${secret[@]}"
 renders "a Secret with an empty inline key" "" "${secret[@]}" --set-string env.cryptoKey=
 
