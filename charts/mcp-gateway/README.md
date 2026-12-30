@@ -47,6 +47,7 @@ env:
   applicationId: "<frontegg-application-id>"
   fronteggMcpGwHost: "<id>.mcp-gw.frontegg.com"  # your Frontegg cloud MCP gateway host, no scheme
   hybridAuthHost: "https://mcp.example.com"      # public URL clients use to reach this gateway
+  cryptoKey: "<32-character-key>"                # openssl rand -hex 16
 ```
 
 To keep secrets out of your values file, put them in a Secret you manage yourself and
@@ -167,8 +168,11 @@ For secrets, you have two options:
 | `applicationId`            | `""`      | Frontegg application ID. |
 | `fronteggMcpGwHost`        | `""`      | Your **Frontegg cloud** MCP gateway host, **without** scheme (for example `<id>.mcp-gw.frontegg.com`). The gateway reads your signing keys and feature flags from it and publishes `https://<fronteggMcpGwHost>` to MCP clients as the OAuth authorization server. Not the host this chart is served on. |
 | `hybridAuthHost`           | `""`      | Public URL clients use to reach this gateway, with scheme (for example `https://mcp.example.com`). Integration OAuth callbacks and step-up links point here. |
+| `cryptoKey`                | `""`      | 32-character key the gateway encrypts OAuth state, authorization links and cached integration tokens with. See [Encryption key](#encryption-key). |
 
-Both pods check these at startup: without `fronteggMcpGwHost` they log `FRONTEGG_MCP_GW_HOST env var is required` and exit; without `hybridAuthHost` they log an error and keep running, but integration OAuth callbacks fail.
+Both pods check the hosts at startup: without `fronteggMcpGwHost` they log `FRONTEGG_MCP_GW_HOST env var is required` and exit; without `hybridAuthHost` they log an error and keep running, but integration OAuth callbacks fail.
+
+The chart checks `cryptoKey` before it installs anything: `helm install` and `helm upgrade` fail when it is not exactly 32 bytes, or when both `cryptoKey` and `existingSecret` are empty.
 
 ### Optional environment (`env`, commented out by default)
 
@@ -194,6 +198,7 @@ To keep sensitive values out of Helm, create a Secret whose keys are the final
 ```bash
 kubectl create secret generic my-mcp-secrets \
   --from-literal=REDIS_PASSWORD='...' \
+  --from-literal=CRYPTO_KEY="$(openssl rand -hex 16)" \
   --from-literal=SECRET_ENCRYPTION_KEY='...'
 ```
 
@@ -221,6 +226,27 @@ a value from the Secret, leave its `env` key empty or unset.
 Changing the Secret does **not** restart the pods automatically —
 run `kubectl rollout restart deploy/<release>-mcp-gateway-auth deploy/<release>-mcp-gateway-gw`
 (or use a controller like Stakater Reloader).
+
+### Encryption key
+
+`cryptoKey` is required. `mcp-auth` and `mcp-gw` use the same key to encrypt OAuth state,
+authorization links and the integration tokens they cache in Redis. Generate it once:
+
+```bash
+openssl rand -hex 16
+```
+
+- It must be exactly **32 ASCII characters**. The gateway uses them as they are as the AES-256 key, so
+  don't Base64- or hex-encode a 32-byte key: the result is longer than 32 characters.
+- Use a different value than `secretEncryptionKey`, which you share with Frontegg. `cryptoKey` stays
+  in your deployment.
+- Keep the value across upgrades. After a change, users who are in the middle of a sign-in or an
+  authorization start it again, and cached integration tokens are fetched again. Connections that
+  users already authorized are not affected.
+
+To keep the key out of Helm values, provide it as `CRYPTO_KEY` in an `existingSecret` (see
+[Referencing an existing Secret](#referencing-an-existing-secret)) and leave `env.cryptoKey` empty.
+The chart can't read that Secret, so make sure it contains a valid key.
 
 ### Event delivery
 
@@ -372,6 +398,22 @@ is the tag of the images it ships.
   changed security or access default.
 - **Minor** — new images and optional features; no changes required on your side.
 - **Patch** — chart or documentation fixes on the same images.
+
+### Upgrading to 3.0.0
+
+`cryptoKey` is now required. The images are the same as in 2.3.0 (`8f40ac7`).
+
+1. If you already set `env.cryptoKey`, or `CRYPTO_KEY` in your `existingSecret`, keep it. No other
+   change is required.
+2. Otherwise generate a key with `openssl rand -hex 16` and set it as `env.cryptoKey`, or add it as
+   `CRYPTO_KEY` to your `existingSecret`. See [Encryption key](#encryption-key).
+
+Without a key, `helm upgrade` stops with `env.cryptoKey is required` and leaves the running release
+as it is. If you use `existingSecret`, the chart can't check the key for you: add it before you
+upgrade, because upcoming image versions exit at startup without one.
+
+When you set the key for the first time, users who are in the middle of a sign-in or an authorization
+during the upgrade start it again.
 
 ### Upgrading to 2.3.0
 
