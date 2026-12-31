@@ -1,0 +1,26 @@
+{{- if and .Values.worker.enabled .Values.worker.pdb.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "worker.name" . }}
+spec:
+  {{- with .Values.worker.pdb.maxUnavailable }}
+  maxUnavailable: {{ . }}
+  {{- end }}
+  {{- with .Values.worker.pdb.minAvailable }}
+  minAvailable: {{ . }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "worker.selector.labels" . | nindent 6 }}
+      {{- if .Values.argoRollouts.enabled }}
+      {{- if .Values.argoRollouts.progressiveDelivery.enabled }}
+      {{- toYaml .Values.argoRollouts.progressiveDelivery.stableMetadata.labels | nindent 6 }}
+      {{- else }}
+      {{- with .Values.argoRollouts.activeMetadata }}
+      {{- toYaml .labels | nindent 6 }}
+      {{- end }}
+      {{- end }}
+      {{- end }}
+{{- end }}
