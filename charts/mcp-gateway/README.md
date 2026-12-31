@@ -172,7 +172,7 @@ For secrets, you have two options:
 
 Both pods check the hosts at startup: without `fronteggMcpGwHost` they log `FRONTEGG_MCP_GW_HOST env var is required` and exit; without `hybridAuthHost` they log an error and keep running, but integration OAuth callbacks fail.
 
-The chart checks `cryptoKey` before it installs anything: `helm install` and `helm upgrade` fail when it is not exactly 32 bytes, or when both `cryptoKey` and `existingSecret` are empty.
+The chart checks `cryptoKey` before it installs anything: `helm install` and `helm upgrade` fail when it is not exactly 32 bytes, or when both `cryptoKey` and `existingSecret` are empty. Both pods check it too, and exit at startup when it is missing or not exactly 32 bytes.
 
 ### Optional environment (`env`, commented out by default)
 
@@ -246,7 +246,8 @@ openssl rand -hex 16
 
 To keep the key out of Helm values, provide it as `CRYPTO_KEY` in an `existingSecret` (see
 [Referencing an existing Secret](#referencing-an-existing-secret)) and leave `env.cryptoKey` empty.
-The chart can't read that Secret, so make sure it contains a valid key.
+The chart can't read that Secret, so make sure it contains a valid key: without one, the pods exit at
+startup.
 
 #### Set or change the key
 
@@ -415,18 +416,44 @@ is the tag of the images it ships.
 
 ### Upgrading to 3.0.0
 
-`cryptoKey` is now required. The images are the same as in 2.3.0 (`8f40ac7`).
+Ships image `09cb956` and requires `cryptoKey`.
+
+**Before you upgrade, set the key:**
 
 1. If you already set `env.cryptoKey`, or `CRYPTO_KEY` in your `existingSecret`, and the key is 32
    bytes long in UTF-8, keep it. If you set it under another name, such as `env.CRYPTO_KEY`, rename it
-   to `env.cryptoKey` and keep the value. No other change is required.
+   to `env.cryptoKey` and keep the value.
 2. Otherwise generate a key with `openssl rand -hex 16`. Before you run `helm upgrade`, finish or
    discard pending authorization requests, then follow
    [Set or change the key](#set-or-change-the-key).
 
 Without a key, `helm upgrade` stops with `env.cryptoKey is required` and leaves the running release
 as it is. If you use `existingSecret`, the chart can't check the key for you: add it before you
-upgrade, because upcoming image versions exit at startup without one.
+upgrade, because the pods exit at startup without one.
+
+**Review these changes in the gateway:**
+
+- **Redirects to another origin.** The gateway no longer sends credentials or a request body to an
+  origin that a REST or GraphQL tool, or an OAuth server, redirects to. A redirected GET is followed
+  without credentials. Other requests that would be repeated there fail with a 502 that names both
+  origins: configure the final URL instead.
+- **Copilot clients.** Microsoft 365 Copilot, Copilot Studio and GitHub Copilot CLI are now their own
+  agent types. If you allow them through an **Unknown agent** rule, or have a policy condition on it,
+  add rules for them.
+- **Step-up requests show more detail.** The gateway sends Frontegg the connector, the tool, the
+  matched policy conditions and up to eight simple request fields, so the approver sees what they
+  approve. Fields that look sensitive are left out.
+- **Tenant machine tokens** no longer list or call `search-available-integrations` and
+  `request-integration`.
+
+**New, no change required:**
+
+- Add `?toolMode=direct` to the MCP server URL to list every tool of an app that has advanced tools.
+- Failed connector OAuth callbacks are sent to your event sink as `oauth-callback-failed` events.
+- To recognize Cursor cloud agents, the gateway downloads a list of IP ranges from `cursor.com`. If
+  your network blocks it, those agents count as Cursor.
+- The gateway logs a warning when `applicationId` is not set and it accepts a token of another
+  application.
 
 ### Upgrading to 2.3.0
 
