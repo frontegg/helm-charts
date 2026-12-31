@@ -4981,6 +4981,16 @@ entries:
     version: 0.1.2
   mcp-gateway:
   - apiVersion: v2
+    appVersion: 09cb956
+    created: "2026-12-31T10:28:02.47632305Z"
+    description: A Helm chart for frontegg's MCP Gateway (mcp-auth + mcp-gw)
+    digest: c55c5f2af0de1bdae49128a46c23b830ae960de181c148480acf637a42911ee1
+    name: mcp-gateway
+    type: application
+    urls:
+    - https://github.com/frontegg/helm-charts/releases/download/mcp-gateway-3.0.0/mcp-gateway-3.0.0.tgz
+    version: 3.0.0
+  - apiVersion: v2
     appVersion: 8f40ac7
     created: "2026-11-26T15:08:30.284714849Z"
     description: A Helm chart for frontegg's MCP Gateway (mcp-auth + mcp-gw)
@@ -10764,4 +10774,4 @@ entries:
     urls:
     - https://github.com/frontegg/helm-charts/releases/download/webpush-service-0.3.2/webpush-service-0.3.2.tgz
     version: 0.3.2
-generated: "2026-12-21T11:59:13.425712651Z"
+generated: "2026-12-31T10:28:02.477425941Z"
