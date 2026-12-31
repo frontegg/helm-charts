@@ -102,6 +102,31 @@ Convert camelCase to UPPER_SNAKE_CASE
 {{- end }}
 
 {{/*
+Stops the install when env.cryptoKey is missing or is not a 32-byte AES-256 key, instead of failing in
+the pods. The chart can't read existingSecret, so a key that comes from there is not checked.
+Other env names that become CRYPTO_KEY are rejected when they have a value: they would skip this check,
+and override the key or the Secret. The deployments leave empty values out.
+*/}}
+{{- define "validateCryptoKey" -}}
+{{- range $name, $value := .Values.env -}}
+{{- if and (ne $name "cryptoKey") (eq (include "toEnvVarName" $name) "CRYPTO_KEY") (ne (toString $value) "") -}}
+{{- fail (printf "env.%s sets CRYPTO_KEY too. Rename it to env.cryptoKey and keep its value" $name) -}}
+{{- end -}}
+{{- end -}}
+{{- $cryptoKey := get .Values.env "cryptoKey" -}}
+{{- if not (kindIs "string" $cryptoKey) -}}
+{{- fail (printf "env.cryptoKey must be a string, but it is %s. Put the key in quotes" (kindOf $cryptoKey)) -}}
+{{- end -}}
+{{- if $cryptoKey -}}
+{{- if ne (len $cryptoKey) 32 -}}
+{{- fail (printf "env.cryptoKey must be exactly 32 bytes, but it has %d. Generate one with: openssl rand -hex 16" (len $cryptoKey)) -}}
+{{- end -}}
+{{- else if not .Values.existingSecret -}}
+{{- fail "env.cryptoKey is required. Generate one with: openssl rand -hex 16. Set it under env, or as CRYPTO_KEY in the Secret that existingSecret names" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 envFrom block loading a pre-existing Secret (.Values.existingSecret) into the
 container. Renders nothing when unset.
 */}}

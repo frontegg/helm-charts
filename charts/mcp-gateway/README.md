@@ -47,6 +47,7 @@ env:
   applicationId: "<frontegg-application-id>"
   fronteggMcpGwHost: "<id>.mcp-gw.frontegg.com"  # your Frontegg cloud MCP gateway host, no scheme
   hybridAuthHost: "https://mcp.example.com"      # public URL clients use to reach this gateway
+  cryptoKey: "<32-byte-key>"                     # openssl rand -hex 16
 ```
 
 To keep secrets out of your values file, put them in a Secret you manage yourself and
@@ -167,8 +168,11 @@ For secrets, you have two options:
 | `applicationId`            | `""`      | Frontegg application ID. |
 | `fronteggMcpGwHost`        | `""`      | Your **Frontegg cloud** MCP gateway host, **without** scheme (for example `<id>.mcp-gw.frontegg.com`). The gateway reads your signing keys and feature flags from it and publishes `https://<fronteggMcpGwHost>` to MCP clients as the OAuth authorization server. Not the host this chart is served on. |
 | `hybridAuthHost`           | `""`      | Public URL clients use to reach this gateway, with scheme (for example `https://mcp.example.com`). Integration OAuth callbacks and step-up links point here. |
+| `cryptoKey`                | `""`      | 32-byte key the gateway encrypts OAuth state, authorization links and cached integration tokens with. See [Encryption key](#encryption-key). |
 
-Both pods check these at startup: without `fronteggMcpGwHost` they log `FRONTEGG_MCP_GW_HOST env var is required` and exit; without `hybridAuthHost` they log an error and keep running, but integration OAuth callbacks fail.
+Both pods check the hosts at startup: without `fronteggMcpGwHost` they log `FRONTEGG_MCP_GW_HOST env var is required` and exit; without `hybridAuthHost` they log an error and keep running, but integration OAuth callbacks fail.
+
+The chart checks `cryptoKey` before it installs anything: `helm install` and `helm upgrade` fail when it is not exactly 32 bytes, or when both `cryptoKey` and `existingSecret` are empty. Both pods check it too, and exit at startup when it is missing or not exactly 32 bytes.
 
 ### Optional environment (`env`, commented out by default)
 
@@ -194,6 +198,7 @@ To keep sensitive values out of Helm, create a Secret whose keys are the final
 ```bash
 kubectl create secret generic my-mcp-secrets \
   --from-literal=REDIS_PASSWORD='...' \
+  --from-literal=CRYPTO_KEY="$(openssl rand -hex 16)" \
   --from-literal=SECRET_ENCRYPTION_KEY='...'
 ```
 
@@ -221,6 +226,42 @@ a value from the Secret, leave its `env` key empty or unset.
 Changing the Secret does **not** restart the pods automatically —
 run `kubectl rollout restart deploy/<release>-mcp-gateway-auth deploy/<release>-mcp-gateway-gw`
 (or use a controller like Stakater Reloader).
+
+### Encryption key
+
+`cryptoKey` is required. `mcp-auth` and `mcp-gw` use the same key to encrypt OAuth state,
+authorization links and the integration tokens they cache in Redis. Generate it once:
+
+```bash
+openssl rand -hex 16
+```
+
+- It must be exactly **32 bytes** when encoded as UTF-8. The command prints 32 ASCII characters,
+  which are 32 bytes. If your existing key is 32 bytes long, keep it.
+- The gateway uses the value as it is as the AES-256 key, so don't Base64- or hex-encode a 32-byte
+  key: the result is longer than 32 bytes.
+- Use a different value than `secretEncryptionKey`, which you share with Frontegg. `cryptoKey` stays
+  in your deployment.
+- Keep the value across upgrades.
+
+To keep the key out of Helm values, provide it as `CRYPTO_KEY` in an `existingSecret` (see
+[Referencing an existing Secret](#referencing-an-existing-secret)) and leave `env.cryptoKey` empty.
+The chart can't read that Secret, so make sure it contains a valid key: without one, the pods exit at
+startup.
+
+#### Set or change the key
+
+Follow these steps when you set the key for the first time and whenever you change it:
+
+1. Finish or discard pending authorization requests.
+2. Set the key, run `helm upgrade`, and wait until both `mcp-auth` and `mcp-gw` finish rolling out
+   with the same key. If the key is in an `existingSecret`, restart both deployments after you
+   update it.
+3. Start a new call for any request that still needs to run. Don't retry a request from before the
+   change, even if its authorization already finished.
+
+Users who are in the middle of a sign-in start it again, and the gateway fetches cached integration
+tokens again. Connections that users already authorized are not affected.
 
 ### Event delivery
 
@@ -372,6 +413,47 @@ is the tag of the images it ships.
   changed security or access default.
 - **Minor** — new images and optional features; no changes required on your side.
 - **Patch** — chart or documentation fixes on the same images.
+
+### Upgrading to 3.0.0
+
+Ships image `09cb956` and requires `cryptoKey`.
+
+**Before you upgrade, set the key:**
+
+1. If you already set `env.cryptoKey`, or `CRYPTO_KEY` in your `existingSecret`, and the key is 32
+   bytes long in UTF-8, keep it. If you set it under another name, such as `env.CRYPTO_KEY`, rename it
+   to `env.cryptoKey` and keep the value.
+2. Otherwise generate a key with `openssl rand -hex 16`. Before you run `helm upgrade`, finish or
+   discard pending authorization requests, then follow
+   [Set or change the key](#set-or-change-the-key).
+
+Without a key, `helm upgrade` stops with `env.cryptoKey is required` and leaves the running release
+as it is. If you use `existingSecret`, the chart can't check the key for you: add it before you
+upgrade, because the pods exit at startup without one.
+
+**Review these changes in the gateway:**
+
+- **Redirects to another origin.** The gateway no longer sends credentials or a request body to an
+  origin that a REST or GraphQL tool, or an OAuth server, redirects to. A redirected GET is followed
+  without credentials. Other requests that would be repeated there fail with a 502 that names both
+  origins: configure the final URL instead.
+- **Copilot clients.** Microsoft 365 Copilot, Copilot Studio and GitHub Copilot CLI are now their own
+  agent types. If you allow them through an **Unknown agent** rule, or have a policy condition on it,
+  add rules for them.
+- **Step-up requests show more detail.** The gateway sends Frontegg the connector, the tool, the
+  matched policy conditions and up to eight simple request fields, so the approver sees what they
+  approve. Fields that look sensitive are left out.
+- **Tenant machine tokens** no longer list or call `search-available-integrations` and
+  `request-integration`.
+
+**New, no change required:**
+
+- Add `?toolMode=direct` to the MCP server URL to list every tool of an app that has advanced tools.
+- Failed connector OAuth callbacks are sent to your event sink as `oauth-callback-failed` events.
+- To recognize Cursor cloud agents, the gateway downloads a list of IP ranges from `cursor.com`. If
+  your network blocks it, those agents count as Cursor.
+- The gateway logs a warning when `applicationId` is not set and it accepts a token of another
+  application.
 
 ### Upgrading to 2.3.0
 
